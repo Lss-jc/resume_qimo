@@ -26,6 +26,8 @@ if (fs.existsSync(zipPath)) fs.unlinkSync(zipPath);
 const excludes = [
   '*/node_modules',
   '*/node_modules/*',
+  '*/.git',
+  '*/.git/*',
   '*/.env',
   '*/backend/data',
   '*/backend/data/*',
@@ -66,7 +68,7 @@ if (r.status !== 0) {
 // 校验：确认压缩包不含敏感文件
 const list = spawnSync(tar, ['-tf', zipPath], { encoding: 'utf8' });
 const bad = (list.stdout || '').split('\n').filter((l) =>
-  /(^|\/)\.env$|node_modules\/|backend\/data\/|frontend\/dist\/|\.db$/.test(l)
+  /(^|\/)\.env$|node_modules\/|\.git\/|backend\/data\/|frontend\/dist\/|\.db$/.test(l)
 );
 if (bad.length) {
   console.warn('警告：压缩包中出现不应提交的文件：\n  ' + bad.slice(0, 10).join('\n  '));
