@@ -14,6 +14,8 @@
 > 未配置时自动降级为本地知识库+模板模式，全部功能仍可走通（答辩演示不依赖网络与额度）。
 
 > **在线访问（已部署，公网可访问）**：https://resume-optimizer-ai-39472.app.workbuddy.host/?sharecode=3DS3CDJC7J
+>
+> **注意**：本机的 `http://localhost:3000` 只是本地调试地址，不是交付地址。老师要求的“公网访问”请打开上面这条完整的 https 链接（必须保留末尾 `?sharecode=3DS3CDJC7J`）。
 
 ## 一、本地运行（5 分钟跑通）
 
@@ -130,6 +132,26 @@ server {
 | `deploy/Dockerfile` + `deploy/docker-compose.yml` | 容器化部署（多阶段构建前端，SQLite 数据挂载到数据卷） |
 | `deploy/backup.sh` | SQLite 备份脚本，自动保留最近 14 份，可配 crontab |
 | `deploy/.env.example` | docker-compose 用的环境变量模板（复制为 `deploy/.env`） |
+| `deploy/setup-ecs.sh` | 阿里云 ECS 一键部署脚本：装 Node 22 / pm2 / Nginx、构建前端、配置开机自启与 80 端口反代 |
+
+**一键部署（已有阿里云 ECS 时）**
+
+```bash
+# 1. 本地打包源码后上传到服务器（也可用 git clone）
+scp 序号_学号_姓名_简历优化建议助手.zip root@服务器公网IP:/opt/
+# 2. 在服务器上解压到 /opt/resume-assistant（使 backend/server.js 存在）
+mkdir -p /opt/resume-assistant && cd /opt/resume-assistant && unzip /opt/序号_学号_姓名_简历优化建议助手.zip && mv resume-assistant/* . && rmdir resume-assistant
+# 3. 一键部署（阿里云安全组先放行 TCP 80）
+sudo bash deploy/setup-ecs.sh 服务器公网IP
+# 4. 浏览器打开 http://服务器公网IP ，测试账号 test / 123456
+```
+
+**按量付费省钱：平时关机、答辩当天开机**
+
+- 阿里云 **ECS 按量付费**实例：在控制台点「停止」（**不要点「释放」**），实例配置与云盘数据都保留，停止后不再收实例费，只收少量云盘费；答辩前点「启动」即可，pm2 已配置开机自启，服务会自动拉起，SQLite 数据不丢。
+- 若停止后公网 IP 会变化，请提前给实例**绑定弹性公网 IP（EIP）**，这样答辩当天启动后访问地址不变。
+- 注意：**包年包月 ECS 与轻量应用服务器关机后仍计费**（套餐费照收），不能用停机省钱；如想省费用，可改用按量付费 ECS，或直接用文首的 WorkBuddy 公网链接答辩。
+- 可用阿里云云助手/OOS 设置定时启动与停止，避免答辩当天忘记开机。
 
 ```bash
 # 方式一：pm2（裸机）
