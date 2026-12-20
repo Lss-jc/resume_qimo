@@ -1,0 +1,15 @@
+# 依赖与构建产物
+node_modules/
+dist/
+
+# 环境变量（只有 .env.example 进仓库，.env 不进）
+.env
+
+# 本地数据库文件（不上传，建表脚本可随时重建）
+backend/data/
+
+# 系统与编辑器
+.DS_Store
+*.log
+.vscode/
+.idea/

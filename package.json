@@ -1,0 +1,16 @@
+{
+  "name": "resume-assistant",
+  "version": "1.0.0",
+  "private": true,
+  "description": "简历优化建议助手：Vue3 + Express + SQLite + AI 智能体（全栈课程项目）",
+  "scripts": {
+    "install:all": "npm install --prefix backend && npm install --prefix frontend",
+    "build": "npm run build --prefix frontend",
+    "start": "node backend/server.js",
+    "dev:backend": "npm run dev --prefix backend",
+    "dev:frontend": "npm run dev --prefix frontend"
+  },
+  "engines": {
+    "node": ">=22.5.0"
+  }
+}

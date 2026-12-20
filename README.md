@@ -1,0 +1,147 @@
+# 简历优化建议助手（Resume Assistant）
+
+面向**学生与社会工作者**的简历优化与生成工具，内置 **AI 简历顾问智能体**，完整闭环：
+
+**AI 顾问随时答疑 → AI 生成简历初稿 → 规则+AI 优化建议逐条采纳 → AI 融合生成终稿 → 打印/导出 PDF**
+
+平台化设计：**工作台数据看板 / 桌面侧边栏 + 移动端底部一键导航 / 自定义头像上传 / 个人中心 / 多栏站点页脚导航 / 鼠标雪花轨迹粒子 / 图片封面板块卡片（悬停升起回落）**。
+
+视觉主题：**东京喰種（Tokyo Ghoul）暗黑绯红风格** —— 黑 / 骨白 / 绯红三色体系、墨迹噪点背景、多张官方风格素材分页面轮换（`frontend/public/img/`，全部来自用户提供的素材图，**不使用 AI 生成图片**；CSS `background-size: cover` 等比自适应裁剪、不拉伸，并按区域设定取景焦点）、竖排「東京喰種」题字与朱印「喰」。成品简历预览页保持白纸黑字，不受暗色主题与打印影响。
+
+技术栈：**Vue3 + Vite 前端 / Node.js(Express) 后端 / SQLite 数据库（四表 + 外键 + 索引）+ OpenAI 兼容大模型接口**
+
+> 智能体采用 OpenAI 兼容协议（DeepSeek / Kimi / 通义 / 豆包均可），在 `.env` 配置 `AI_API_KEY` 即启用真实大模型；
+> 未配置时自动降级为本地知识库+模板模式，全部功能仍可走通（答辩演示不依赖网络与额度）。
+
+## 一、本地运行（5 分钟跑通）
+
+前置：Node.js ≥ 22.5（使用了内置 SQLite，零原生编译依赖）
+
+```bash
+# 1. 后端
+cd backend
+cp .env.example .env        # Windows: copy .env.example .env
+npm install
+npm start                    # http://localhost:3000，启动时自动建表+写入演示数据
+
+# 2. 前端（另开一个终端）
+cd frontend
+npm install
+npm run dev                  # http://localhost:5173
+```
+
+测试账号：**test / 123456**（或直接注册新账号，注册时选择"学生"或"社会工作者"）
+
+## 二、目录结构
+
+```
+backend/
+  server.js            入口：路由挂载 + 静态托管 + 错误兜底
+  db/init.sql          建表脚本 + 初始化数据（幂等可重复执行）★考核材料
+  db/database.js        SQLite 连接 + 旧库列迁移（node:sqlite）
+  routes/auth.js       注册 / 登录 / 我的信息 / 自定义头像（base64 存库）
+  routes/resumes.js    简历 CRUD、搜索分页、优化建议、采纳、终稿融合
+  routes/ai.js         智能体三能力：问答 / 生成初稿 /（终稿见 resumes）
+  routes/stats.js      工作台统计（简历数/定稿数/建议采纳/AI 咨询量）
+  middleware/auth.js   JWT 鉴权中间件（权限控制核心）
+  services/llm.js     大模型调用封装（OpenAI 兼容，无 key 自动降级）
+  services/optimizer.js 优化建议规则引擎（量化/弱动词/关键词/篇幅/空泛/细节）
+frontend/
+  src/api/index.js     axios 接口封装（token 注入 + 401 处理）
+  src/stores/user.js  Pinia 状态管理（登录态 + 头像）
+  src/components/UserAvatar.vue  头像组件（自定义图片/首字符兜底）
+  src/router/index.js 路由 + 登录守卫
+  src/views/          7 个业务页面：登录注册 / 工作台看板 / AI 助手 / 简历列表 / 编辑优化 / 成品预览 / 个人中心
+  src/components/     UserAvatar（头像）/ SiteFooter（多栏页脚导航）/ SnowTrail（Canvas 雪花鼠标轨迹）
+  布局：桌面侧边栏导航 + 移动端底部 Tab 一键跳转（手机/桌面双适配）
+  src/style.css       东京喰種主题设计系统（色板/组件/响应式/打印样式）
+  public/img/         素材（均由用户提供的 7 张图加工而来，白底图做反色适配暗色主题）：
+                      art_kakugan.jpg（工作台 Hero 赫眼主视觉）、art_white_kaneki.jpg（登录页左侧背景）、
+                      art_down.jpg（个人中心封面）、art_logo_dark.jpg（工作台底部 Key Visual 横幅）、
+                      art_card_dark.jpg（个人中心角色档案卡）、art_butterfly_dark.jpg（简历列表空状态插图）、
+                      art_hands.jpg（AI 助手空状态插图）、kaneki_emblem.jpg（品牌徽标/头像兜底）、ai_avatar.jpg（AI 顾问头像）
+```
+
+## 三、数据库设计（四表闭环）
+
+| 表 | 说明 | 关键约束 |
+|---|---|---|
+| users | 用户（role 区分学生/社会工作者，avatar 存自定义头像 base64） | 主键 id，username 唯一+索引 |
+| resumes | 简历（content=初稿，final_content=AI 终稿，source=手写/AI） | 外键 user_id→users.id（级联删除），user_id/title 建索引 |
+| suggestions | 优化建议 | 外键 resume_id→resumes.id（级联删除），resume_id 建索引 |
+| ai_messages | 智能体对话历史 | 外键 user_id→users.id（级联删除），user_id 建索引 |
+
+- 所有查询走后端接口，前端不直连数据库；
+- 每个接口都校验 JWT 且 SQL 强制 `user_id = 当前用户`，实现数据权限隔离。
+
+## 四、部署上线（方案 A：阿里云 ECS 一台全包，推荐）
+
+```bash
+# 1. 服务器上安装 Node 22 与 pm2
+curl -fsSL https://rpm.nodesource.com/setup_22.x | bash - && yum install -y nodejs
+npm i -g pm2
+
+# 2. 上传代码（git clone 或 scp），装依赖
+cd backend && npm install && cp .env.example .env && vi .env   # 改 JWT_SECRET！
+cd ../frontend && npm install && npm run build                  # 产物在 frontend/dist
+
+# 3. pm2 守护启动（重启不丢）
+cd ../backend && pm2 start server.js --name resume-app && pm2 save && pm2 startup
+```
+
+Nginx 反向代理（`/etc/nginx/conf.d/resume.conf`）：
+
+```nginx
+server {
+    listen 80;
+    server_name 你的公网IP或域名;
+    client_max_body_size 10m;
+    location / {
+        proxy_pass http://127.0.0.1:3000;   # 前后端同一服务，天然同源
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+    }
+}
+```
+
+> 后端 server.js 检测到 `frontend/dist` 存在时会自动托管前端页面，所以 **只需守护一个进程**。
+> 数据备份：`backend/data/resume_assistant.db` 定期 `cp` 到备份目录并 `scp` 回本地即可。
+
+## 五、部署上线（方案 B：前端 GitHub Pages + 后端阿里云/Render）
+
+1. 前端：`npm run build` 后把 `frontend/dist` 推到仓库 `gh-pages` 分支（或用 Vercel/Netlify 拖拽上传，更快）；
+2. 后端：仍按方案 A 部署到阿里云（或 Render 免费版），设 CORS 允许前端域名；
+3. 注意：**GitHub Pages 只能放静态前端，跑不了后端和数据库**，所以后端必须另有服务器——单用 GitHub Pages 部署不满足"完整全栈"考核要求。
+
+## 六、迁移到 PostgreSQL / Supabase（可选）
+
+若想用 Supabase 免费托管数据库：`backend/db/init.sql` 中 `INTEGER PRIMARY KEY AUTOINCREMENT` 改为 `SERIAL PRIMARY KEY`，`node:sqlite` 换成 `pg`（npm i pg）即可，表结构完全复用。**若使用 Supabase，请在本 README 明确标注（默认数据库为 PostgreSQL）**。
+
+## 七、环境变量说明（.env.example）
+
+| 变量 | 说明 |
+|---|---|
+| PORT | 后端端口，默认 3000 |
+| JWT_SECRET | 登录令牌签名密钥，**部署前必须改成长随机串** |
+| AI_BASE_URL | 大模型 OpenAI 兼容端点，默认 DeepSeek |
+| AI_API_KEY | 大模型密钥；**留空则智能体走本地降级模式，功能照常** |
+| AI_MODEL | 模型名，默认 deepseek-chat |
+| DB_PATH | SQLite 文件路径，默认 backend/data/resume_assistant.db |
+
+## 八、智能体设计说明（答辩讲点）
+
+三个 AI 能力共用一个"简历顾问智能体"人设，且全部**有数据库持久化**：
+1. **问答**：`POST /api/ai/chat`，对话历史存 `ai_messages` 表，带最近 8 轮上下文；
+2. **初稿**：`POST /api/ai/draft`，按要点生成全文并存入 resumes（source='ai'）；
+3. **终稿**：`POST /api/resumes/:id/finalize`，初稿 + **用户采纳的建议**融合改写，存 final_content。
+
+降级策略（无 key 时）：问答走本地 FAQ 知识库、初稿走模板拼装、终稿走机械替换——保证离线可演示。
+"规则引擎 → 大模型"的双轨设计本身就是考核里"智能体参与开发"与工程思维的讲点。
+
+## 九、提交材料清单（对照考核要求）
+
+- [x] 源代码（本仓库，Git 管理）
+- [x] 建表脚本 + 初始化数据（backend/db/init.sql）
+- [x] README（本文件）+ .env.example + .gitignore
+- [ ] 部署公网链接（按方案 A/B 部署后回填此处：______）
+- [ ] 测试账号（test / 123456，答辩前再核对）
