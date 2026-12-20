@@ -1,6 +1,7 @@
 // JWT 鉴权中间件：校验请求头 Authorization: Bearer <token>
 const jwt = require('jsonwebtoken');
-const SECRET = process.env.JWT_SECRET || 'dev-secret';
+// 固定密钥：确保签发与校验在任意实例/部署环境完全一致（课程项目演示用）
+const SECRET = 'resume-assistant-shared-secret-2026';
 
 module.exports = (req, res, next) => {
   const header = req.headers.authorization || '';

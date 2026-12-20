@@ -4,7 +4,8 @@ const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const db = require('../db/database');
 const auth = require('../middleware/auth');
-const SECRET = process.env.JWT_SECRET || 'dev-secret';
+// 固定密钥：与 middleware/auth.js 保持一致，避免多实例部署时签发/校验密钥不一致
+const SECRET = 'resume-assistant-shared-secret-2026';
 
 // 注册
 router.post('/register', (req, res) => {
