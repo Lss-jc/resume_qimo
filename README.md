@@ -13,6 +13,8 @@
 > 智能体采用 OpenAI 兼容协议（DeepSeek / Kimi / 通义 / 豆包均可），在 `.env` 配置 `AI_API_KEY` 即启用真实大模型；
 > 未配置时自动降级为本地知识库+模板模式，全部功能仍可走通（答辩演示不依赖网络与额度）。
 
+> **在线访问（已部署，公网可访问）**：https://resume-optimizer-ai-39472.app.workbuddy.host/?sharecode=3DS3CDJC7J
+
 ## 一、本地运行（5 分钟跑通）
 
 前置：Node.js ≥ 22.5（使用了内置 SQLite，零原生编译依赖）
@@ -107,6 +109,34 @@ server {
 > 后端 server.js 检测到 `frontend/dist` 存在时会自动托管前端页面，所以 **只需守护一个进程**。
 > 数据备份：`backend/data/resume_assistant.db` 定期 `cp` 到备份目录并 `scp` 回本地即可。
 
+**配套部署文件（`deploy/` 目录，可直接照抄）**
+
+| 文件 | 用途 |
+|---|---|
+| `deploy/ecosystem.config.cjs` | pm2 进程守护配置：`pm2 start deploy/ecosystem.config.cjs && pm2 save` |
+| `deploy/nginx.conf` | Nginx 80 端口反向代理到 3000，静态资源长缓存 |
+| `deploy/Dockerfile` + `deploy/docker-compose.yml` | 容器化部署（多阶段构建前端，SQLite 数据挂载到数据卷） |
+| `deploy/backup.sh` | SQLite 备份脚本，自动保留最近 14 份，可配 crontab |
+| `deploy/.env.example` | docker-compose 用的环境变量模板（复制为 `deploy/.env`） |
+
+```bash
+# 方式一：pm2（裸机）
+cd /opt/resume-assistant
+cp deploy/ecosystem.config.cjs ./deploy/ && pm2 start deploy/ecosystem.config.cjs && pm2 save
+pm2 logs resume-assistant --lines 100        # 查看运行日志
+
+# 方式二：Docker Compose（已装 Docker 的服务器）
+cd deploy && cp .env.example .env && vi .env  # 填 JWT_SECRET / AI_API_KEY
+docker compose up -d --build && docker compose logs -f --tail=100
+
+# 定时备份（每天 03:00）
+crontab -e
+# 0 3 * * * /opt/resume-assistant/deploy/backup.sh >> /var/log/resume-backup.log 2>&1
+```
+
+> 当前已完成公网部署（WorkBuddy 内置应用发布，Node 单端口服务 + SQLite 持久化），链接见文首。
+> 若答辩需要更稳定的独立服务器，可按上述方案 A 迁到阿里云 ECS，步骤与配置文件已就绪。
+
 ## 五、部署上线（方案 B：前端 GitHub Pages + 后端阿里云/Render）
 
 1. 前端：`npm run build` 后把 `frontend/dist` 推到仓库 `gh-pages` 分支（或用 Vercel/Netlify 拖拽上传，更快）；
@@ -138,10 +168,15 @@ server {
 降级策略（无 key 时）：问答走本地 FAQ 知识库、初稿走模板拼装、终稿走机械替换——保证离线可演示。
 "规则引擎 → 大模型"的双轨设计本身就是考核里"智能体参与开发"与工程思维的讲点。
 
-## 九、提交材料清单（对照考核要求）
+## 九、答辩与提交（配套文档）
+
+- 答辩讲稿（10 分钟逐段提纲 + 5 个陈述方面）、随机抽代码的问答准备、提交清单与打包命名规则：见 [`docs/答辩讲稿与提交清单.md`](docs/答辩讲稿与提交清单.md)
+- 一键打包脚本：`node scripts/package.mjs <序号> <学号> <姓名>`，产物为 `序号_学号_姓名_简历优化建议助手.zip`（自动排除 node_modules/.env/数据库/构建产物）
+
+## 十、提交材料清单（对照考核要求）
 
 - [x] 源代码（本仓库，Git 管理）
 - [x] 建表脚本 + 初始化数据（backend/db/init.sql）
 - [x] README（本文件）+ .env.example + .gitignore
-- [ ] 部署公网链接（按方案 A/B 部署后回填此处：______）
-- [ ] 测试账号（test / 123456，答辩前再核对）
+- [x] 部署公网链接（已上线）：https://resume-optimizer-ai-39472.app.workbuddy.host/?sharecode=3DS3CDJC7J
+- [x] 测试账号（test / 123456，答辩前再核对）
