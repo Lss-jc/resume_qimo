@@ -19,14 +19,26 @@
 
 前置：Node.js ≥ 22.5（使用了内置 SQLite，零原生编译依赖）
 
+**方式一：一条龙启动（推荐，答辩演示用）** —— 在项目根目录依次执行：
+
 ```bash
-# 1. 后端
+npm run install:all          # 安装后端与前端依赖
+npm run build                # 构建前端到 frontend/dist
+npm start                    # 启动后端并同时托管前端 → http://localhost:3000
+```
+
+首次启动会自动建表并写入演示数据（`backend/data/resume_assistant.db`），浏览器打开 <http://localhost:3000> 即可。
+
+**方式二：开发模式（前后端分离，改代码热更新）**
+
+```bash
+# 终端 1：后端
 cd backend
 cp .env.example .env        # Windows: copy .env.example .env
 npm install
-npm start                    # http://localhost:3000，启动时自动建表+写入演示数据
+npm start                    # http://localhost:3000
 
-# 2. 前端（另开一个终端）
+# 终端 2：前端（Vite 已配置 /api 代理到 3000）
 cd frontend
 npm install
 npm run dev                  # http://localhost:5173
