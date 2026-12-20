@@ -19,12 +19,18 @@ case "$ID" in
     curl -fsSL https://deb.nodesource.com/setup_22.x | bash -
     apt-get update -y && apt-get install -y nodejs nginx openssl unzip
     ;;
-  centos|rhel|almalinux|rocky)
+  centos|rhel|almalinux|rocky|alinux|anolis)
     curl -fsSL https://rpm.nodesource.com/setup_22.x | bash -
     yum install -y nodejs nginx openssl unzip
     ;;
   *) echo "暂不支持的系统: $ID（请手动安装 Node 22 与 Nginx）"; exit 1 ;;
 esac
+# 兜底：若 NodeSource 未装上 Node 22，直接用官方二进制包
+if ! command -v node >/dev/null 2>&1 || [ "$(node -v | cut -d. -f1 | tr -d 'v')" -lt 22 ]; then
+  echo "NodeSource 未装好，改用 Node 官方二进制包"
+  curl -fsSL https://nodejs.org/dist/v22.23.4/node-v22.23.4-linux-x64.tar.xz -o /tmp/node-v22.tar.xz
+  tar -xJf /tmp/node-v22.tar.xz -C /usr/local --strip-components=1
+fi
 node -v && npm -v
 
 echo "[2/7] 安装 pm2 进程守护"
