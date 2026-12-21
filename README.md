@@ -13,7 +13,7 @@
 > 智能体采用 OpenAI 兼容协议（DeepSeek / Kimi / 通义 / 豆包均可），在 `.env` 配置 `AI_API_KEY` 即启用真实大模型；
 > 未配置时自动降级为本地知识库+模板模式，全部功能仍可走通（答辩演示不依赖网络与额度）。
 
-> **在线访问（已部署，公网可访问）**：https://resume-optimizer-ai-39472.app.workbuddy.host/?sharecode=3DS3CDJC7J
+> **在线访问（已部署，公网可访问）**：http://47.112.3.157
 >
 > **注意**：本机的 `http://localhost:3000` 只是本地调试地址，不是交付地址。老师要求的“公网访问”请打开上面这条完整的 https 链接（必须保留末尾 `?sharecode=3DS3CDJC7J`）。
 
@@ -212,5 +212,5 @@ crontab -e
 - [x] 源代码（本仓库，Git 管理）
 - [x] 建表脚本 + 初始化数据（backend/db/init.sql）
 - [x] README（本文件）+ .env.example + .gitignore
-- [x] 部署公网链接（已上线）：https://resume-optimizer-ai-39472.app.workbuddy.host/?sharecode=3DS3CDJC7J
+- [x] 部署公网链接（已上线）：http://47.112.3.157
 - [x] 测试账号（test / 123456，答辩前再核对）
