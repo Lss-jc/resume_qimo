@@ -2,6 +2,9 @@
 // 我的简历列表页（业务页面 2）：搜索 + 分页 + 增删入口
 import { ref, onMounted } from 'vue'
 import api from '../api'
+import { TEMPLATES } from '../utils/profile'
+
+const tplName = (id) => TEMPLATES.find((t) => t.id === id)?.name || '经典单栏'
 
 const list = ref([])
 const total = ref(0)
@@ -67,7 +70,7 @@ onMounted(load)
         <RouterLink :to="`/resumes/edit/${r.id}`" class="rc-title">{{ r.title }}</RouterLink>
         <span class="tag" :class="r.status">{{ r.status === 'final' ? '已定稿' : r.status === 'optimized' ? '已优化' : '草稿' }}</span>
       </div>
-      <p class="rc-meta">目标岗位：{{ r.target_job || '未填写' }} · 更新于 {{ r.updated_at }}</p>
+      <p class="rc-meta">目标岗位：{{ r.target_job || '未填写' }} · 模板：{{ tplName(r.template) }} · 更新于 {{ r.updated_at }}</p>
       <div class="rc-actions">
         <RouterLink :to="`/resumes/edit/${r.id}`" class="btn sm outline" style="text-decoration: none">编辑 / 优化</RouterLink>
         <RouterLink :to="`/resumes/preview/${r.id}`" class="btn sm ghost" style="text-decoration: none">成品预览</RouterLink>

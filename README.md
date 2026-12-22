@@ -2,9 +2,11 @@
 
 面向**学生与社会工作者**的简历优化与生成工具，内置 **AI 简历顾问智能体**，完整闭环：
 
-**AI 顾问随时答疑 → AI 生成简历初稿 → 规则+AI 优化建议逐条采纳 → AI 融合生成终稿 → 打印/导出 PDF**
+**AI 顾问随时答疑 → AI 生成结构化初稿 → 岗位 JD 匹配分析 → 优化建议逐条「应用」真实改写 → 终稿润色 → 套用 A4 模板打印/导出 PDF**
 
 平台化设计：**工作台数据看板 / 桌面侧边栏 + 移动端底部一键导航 / 自定义头像上传 / 个人中心 / 多栏站点页脚导航 / 鼠标雪花轨迹粒子 / 图片封面板块卡片（悬停升起回落）**。
+
+简历能力：**结构化分板块填写（基本信息/教育/经历/项目/技能/证书/自评） / 三套 A4 模板（经典单栏·现代双栏·紧凑社招）实时切换 / 岗位 JD 匹配度分析 / 建议带「改前→改后」对照并真实写入 / 缺数字时追问而不是替用户编造 / 一份底稿另存多个岗位版本 / 超出一页提醒**。
 
 视觉主题：**东京喰種（Tokyo Ghoul）暗黑绯红风格** —— 黑 / 骨白 / 绯红三色体系、墨迹噪点背景、多张官方风格素材分页面轮换（`frontend/public/img/`，全部来自用户提供的素材图，**不使用 AI 生成图片**；CSS `background-size: cover` 等比自适应裁剪、不拉伸，并按区域设定取景焦点）、竖排「東京喰種」题字与朱印「喰」。成品简历预览页保持白纸黑字，不受暗色主题与打印影响。
 
@@ -15,7 +17,7 @@
 
 > **在线访问（已部署，公网可访问）**：http://47.112.3.157
 >
-> **注意**：本机的 `http://localhost:3000` 只是本地调试地址，不是交付地址。老师要求的“公网访问”请打开上面这条完整的 https 链接（必须保留末尾 `?sharecode=3DS3CDJC7J`）。
+> **注意**：本机的 `http://localhost:3000` 只是本地调试地址，不是交付地址。老师要求的“公网访问”请打开上面这条阿里云地址（部署在阿里云 ECS，Nginx 80 端口反代 + pm2 守护 + 开机自启）。
 
 ## 一、本地运行（5 分钟跑通）
 
@@ -56,19 +58,23 @@ backend/
   db/init.sql          建表脚本 + 初始化数据（幂等可重复执行）★考核材料
   db/database.js        SQLite 连接 + 旧库列迁移（node:sqlite）
   routes/auth.js       注册 / 登录 / 我的信息 / 自定义头像（base64 存库）
-  routes/resumes.js    简历 CRUD、搜索分页、优化建议、采纳、终稿融合
+  routes/resumes.js    简历 CRUD（结构化 profile）、搜索分页、优化、应用补丁、JD 匹配、终稿、另存版本
   routes/ai.js         智能体三能力：问答 / 生成初稿 /（终稿见 resumes）
   routes/stats.js      工作台统计（简历数/定稿数/建议采纳/AI 咨询量）
   middleware/auth.js   JWT 鉴权中间件（权限控制核心）
   services/llm.js     大模型调用封装（OpenAI 兼容，无 key 自动降级）
-  services/optimizer.js 优化建议规则引擎（量化/弱动词/关键词/篇幅/空泛/细节）
+  services/optimizer.js 优化建议规则引擎（联系方式/弱动词/量化/空泛/关键词/篇幅/细节）
+  services/profile.js  结构化简历模型：profile ⇄ 纯文本互转、历史纯文本简历自动解析迁移
+  services/jd.js        岗位 JD 匹配分析：提取关键词与硬性要求、算匹配度、指出该补到哪个板块
 frontend/
   src/api/index.js     axios 接口封装（token 注入 + 401 处理）
   src/stores/user.js  Pinia 状态管理（登录态 + 头像）
   src/components/UserAvatar.vue  头像组件（自定义图片/首字符兜底）
   src/router/index.js 路由 + 登录守卫
   src/views/          7 个业务页面：登录注册 / 工作台看板 / AI 助手 / 简历列表 / 编辑优化 / 成品预览 / 个人中心
-  src/components/     UserAvatar（头像）/ SiteFooter（多栏页脚导航）/ SnowTrail（Canvas 雪花鼠标轨迹）
+  src/components/     UserAvatar（头像）/ SiteFooter（多栏页脚导航）/ SnowTrail（Canvas 雪花鼠标轨迹）/
+                      ResumeTemplate（三套 A4 简历模板，打印时白纸黑字）
+  src/utils/profile.js 前端结构化简历工具（与后端 profile.js 字段约定一致）
   布局：桌面侧边栏导航 + 移动端底部 Tab 一键跳转（手机/桌面双适配）
   src/style.css       东京喰種主题设计系统（色板/组件/响应式/打印样式）
   public/img/         素材（均由用户提供的 7 张图加工而来，白底图做反色适配暗色主题）：
@@ -83,8 +89,8 @@ frontend/
 | 表 | 说明 | 关键约束 |
 |---|---|---|
 | users | 用户（role 区分学生/社会工作者，avatar 存自定义头像 base64） | 主键 id，username 唯一+索引 |
-| resumes | 简历（content=初稿，final_content=AI 终稿，source=手写/AI） | 外键 user_id→users.id（级联删除），user_id/title 建索引 |
-| suggestions | 优化建议 | 外键 resume_id→resumes.id（级联删除），resume_id 建索引 |
+| resumes | 简历（profile=结构化 JSON，template=模板，content 由 profile 自动派生，source=手写/AI） | 外键 user_id→users.id（级联删除），user_id/title 建索引 |
+| suggestions | 优化建议（patch=可定位的修改补丁，question=需用户补充的事实追问，applied=是否已写入简历） | 外键 resume_id→resumes.id（级联删除），resume_id 建索引 |
 | ai_messages | 智能体对话历史 | 外键 user_id→users.id（级联删除），user_id 建索引 |
 
 - 所有查询走后端接口，前端不直连数据库；
@@ -150,7 +156,7 @@ sudo bash deploy/setup-ecs.sh 服务器公网IP
 
 - 阿里云 **ECS 按量付费**实例：在控制台点「停止」（**不要点「释放」**），实例配置与云盘数据都保留，停止后不再收实例费，只收少量云盘费；答辩前点「启动」即可，pm2 已配置开机自启，服务会自动拉起，SQLite 数据不丢。
 - 若停止后公网 IP 会变化，请提前给实例**绑定弹性公网 IP（EIP）**，这样答辩当天启动后访问地址不变。
-- 注意：**包年包月 ECS 与轻量应用服务器关机后仍计费**（套餐费照收），不能用停机省钱；如想省费用，可改用按量付费 ECS，或直接用文首的 WorkBuddy 公网链接答辩。
+- 注意：**包年包月 ECS 与轻量应用服务器关机后仍计费**（套餐费照收），不能用停机省钱；如想省费用，请用按量付费 ECS。
 - 可用阿里云云助手/OOS 设置定时启动与停止，避免答辩当天忘记开机。
 
 ```bash
@@ -168,8 +174,7 @@ crontab -e
 # 0 3 * * * /opt/resume-assistant/deploy/backup.sh >> /var/log/resume-backup.log 2>&1
 ```
 
-> 当前已完成公网部署（WorkBuddy 内置应用发布，Node 单端口服务 + SQLite 持久化），链接见文首。
-> 若答辩需要更稳定的独立服务器，可按上述方案 A 迁到阿里云 ECS，步骤与配置文件已就绪。
+> 当前已完成公网部署：**阿里云 ECS + Nginx + pm2 + SQLite 持久化**，链接见文首；pm2 已配置开机自启，实例停机后重新启动会自动拉起服务。
 
 ## 五、部署上线（方案 B：前端 GitHub Pages + 后端阿里云/Render）
 
@@ -196,10 +201,12 @@ crontab -e
 
 三个 AI 能力共用一个"简历顾问智能体"人设，且全部**有数据库持久化**：
 1. **问答**：`POST /api/ai/chat`，对话历史存 `ai_messages` 表，带最近 8 轮上下文；
-2. **初稿**：`POST /api/ai/draft`，按要点生成全文并存入 resumes（source='ai'）；
-3. **终稿**：`POST /api/resumes/:id/finalize`，初稿 + **用户采纳的建议**融合改写，存 final_content。
+2. **初稿**：`POST /api/ai/draft`，按要点生成**结构化简历**（JSON）并存入 resumes（source='ai'）；
+3. **终稿**：`POST /api/resumes/:id/finalize`，在**已应用的修改**基础上润色措辞，直接更新 profile，模板可渲染。
 
-降级策略（无 key 时）：问答走本地 FAQ 知识库、初稿走模板拼装、终稿走机械替换——保证离线可演示。
+降级策略（无 key 时）：问答走本地 28 条知识库、初稿按要点整理成结构化简历、终稿直接汇总已应用的修改——保证离线可演示。
+
+**不编造原则（答辩讲点）**：涉及数字、规模、成果的缺失一律走「追问表单」，由用户填真实信息后再写入；应用补丁前先展示「改前 → 改后」并要求确认；终稿润色的系统提示词明确禁止新增事实。
 "规则引擎 → 大模型"的双轨设计本身就是考核里"智能体参与开发"与工程思维的讲点。
 
 ## 九、答辩与提交（配套文档）

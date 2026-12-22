@@ -715,6 +715,10 @@ textarea { min-height: 200px; resize: vertical; line-height: 1.7; }
   .content { padding: 0; max-width: none; }
   .card { border: none; box-shadow: none; padding: 0; background: #fff; }
   .resume-paper { box-shadow: none; border-radius: 0; padding: 0; border-top: none; background: #fff; }
+  /* 模板预览页：打印时只留纸张，去掉滚动容器与居中布局 */
+  .paper-scroll { overflow: visible !important; padding: 0 !important; display: block !important; }
+  .paper-scroll > div { display: block !important; }
+  .rt-paper { box-shadow: none !important; border: none !important; }
 }
 
 @media (max-width: 700px) {
